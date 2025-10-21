@@ -1,0 +1,52 @@
+﻿version: '3.9'
+
+services:
+  web:
+    build: .
+    container_name: book_project_web
+    command: gunicorn book_project.wsgi:application --bind 0.0.0.0:8000
+    volumes:
+      - .:/app
+      - ./media:/app/media       # Media files üçün
+      - ./static:/app/static     # Static files üçün (collectstatic istifadə olunarsa)
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DEBUG=True
+      - DJANGO_SETTINGS_MODULE=book_project.settings
+
+  celery:
+    build: .
+    container_name: book_project_celery
+    command: celery -A book_project worker --loglevel=info
+    volumes:
+      - .:/app
+    depends_on:
+      - redis
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DJANGO_SETTINGS_MODULE=book_project.settings
+
+  celery-beat:
+    build: .
+    container_name: book_project_celery_beat
+    command: celery -A book_project beat --loglevel=info
+    volumes:
+      - .:/app
+    depends_on:
+      - redis
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DJANGO_SETTINGS_MODULE=book_project.settings
+
+  redis:
+    image: redis:7-alpine
+    container_name: book_project_redis
+    ports:
+      - "6379:6379"
